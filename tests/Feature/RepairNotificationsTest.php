@@ -69,6 +69,7 @@ class RepairNotificationsTest extends TestCase
         $clerk = $this->user('clerk', 'notifications-clerk@example.test');
         $admin = $this->user('admin', 'notifications-admin@example.test');
         $inactiveClerk = $this->user('clerk', 'inactive-clerk@example.test', false);
+        $this->travelTo('2026-12-07 08:00:00');
         Event::fake([RepairNotificationCreated::class]);
 
         $this->actingAs($customer)->post('/repair/appointments', [
@@ -105,6 +106,7 @@ class RepairNotificationsTest extends TestCase
 
     public function test_staff_appointment_update_notifies_only_its_customer_and_customer_can_poll_and_read(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         $clerk = $this->user('clerk', 'status-clerk@example.test');
         [$customer, $profile, $device] = $this->customerWithDevice('status-owner@example.test');
         [$otherCustomer] = $this->customerWithDevice('status-other@example.test');

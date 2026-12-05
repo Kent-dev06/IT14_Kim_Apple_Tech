@@ -63,8 +63,9 @@ class RepairWorkflowTest extends TestCase
 
     public function test_customer_device_is_saved_as_smartphone_and_request_starts_pending(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         [$user,$customer]=$this->makeUser('customer','device@example.test');
-        $this->actingAs($user)->post('/repair/devices',['brand'=>'Samsung','model'=>'Galaxy S25','serial_number'=>'IMEI-2'])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post('/repair/devices',['device_type'=>'Smartphone','brand'=>'Samsung','model'=>'Galaxy S25','serial_number'=>'IMEI-2'])->assertSessionHasNoErrors();
         $device=Device::where('customer_id',$customer->customer_id)->where('brand','Samsung')->firstOrFail();
         $this->assertSame('Smartphone',$device->device_type);
         $this->post('/repair/appointments',['device_id'=>$device->device_id,'preferred_date'=>now()->addDay()->toDateString(),'preferred_start_time'=>'10:00','preferred_end_time'=>'11:00','concern'=>'Charging port'])->assertSessionHasNoErrors();
@@ -79,7 +80,7 @@ class RepairWorkflowTest extends TestCase
         $this->appointment($otherCustomer,$otherDevice,'Pending','Private customer concern');
 
         $this->actingAs($user)->get('/repair')->assertOk()
-            ->assertSee('My Smartphones')->assertSee('Repair History')->assertSee('Pending appointments')
+            ->assertSee('My registered devices')->assertSee('Repair History')->assertSee('Pending appointments')
             ->assertSee('Apple iPhone 15')->assertDontSee('Private customer concern');
     }
 
@@ -94,7 +95,7 @@ class RepairWorkflowTest extends TestCase
         $this->actingAs($user)->delete('/repair/appointments/'.$own->appointment_id)->assertRedirect();
         $this->assertDatabaseHas('appointments',['appointment_id'=>$own->appointment_id,'status'=>'Cancelled']);
         $this->from('/repair')->delete('/repair/appointments/'.$other->appointment_id)->assertRedirect('/repair')->assertSessionHas('error','You may only cancel your own appointments.');
-        $this->from('/repair')->delete('/repair/appointments/'.$confirmed->appointment_id)->assertRedirect('/repair')->assertSessionHas('error','Only pending appointments can be cancelled.');
+        $this->from('/repair')->delete('/repair/appointments/'.$confirmed->appointment_id)->assertRedirect('/repair')->assertSessionHas('error','Only pending appointments without an active repair can be cancelled.');
         $this->assertDatabaseHas('appointments',['appointment_id'=>$other->appointment_id,'status'=>'Pending']);
         $this->assertDatabaseHas('appointments',['appointment_id'=>$confirmed->appointment_id,'status'=>'Confirmed']);
     }
@@ -114,6 +115,7 @@ class RepairWorkflowTest extends TestCase
 
     public function test_staff_can_confirm_and_overlapping_confirmed_slot_is_rejected(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         [$staff]= $this->makeUser('clerk','staff@example.test');
         [, $customer,$device]=$this->makeUser('customer','bookings@example.test');
         $first=$this->appointment($customer,$device);
@@ -154,12 +156,13 @@ class RepairWorkflowTest extends TestCase
 
     public function test_staff_can_register_walkin_update_device_create_manual_booking_and_change_appointment_status(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         [$staff]=$this->makeUser('clerk','walkin-staff@example.test');
         $this->actingAs($staff)->post('/repair/customers',['name'=>'Morgan Walkin','first_name'=>'Morgan','last_name'=>'Walkin','email'=>'morgan@example.test','contact_number'=>'09173334444','address'=>'Tagum City'])->assertSessionHasNoErrors();
         $customer=Customer::whereHas('user',fn($q)=>$q->where('email','morgan@example.test'))->firstOrFail();
-        $this->post('/repair/devices',['customer_id'=>$customer->customer_id,'brand'=>'Apple','model'=>'iPhone 16','serial_number'=>'WALKIN-16'])->assertSessionHasNoErrors();
+        $this->post('/repair/devices',['customer_id'=>$customer->customer_id,'device_type'=>'Smartphone','brand'=>'Apple','model'=>'iPhone 16','serial_number'=>'WALKIN-16'])->assertSessionHasNoErrors();
         $device=Device::where('customer_id',$customer->customer_id)->firstOrFail();
-        $this->patch('/repair/devices/'.$device->device_id,['brand'=>'Apple','model'=>'iPhone 16 Pro','serial_number'=>'WALKIN-16'])->assertSessionHasNoErrors();
+        $this->patch('/repair/devices/'.$device->device_id,['device_type'=>'Smartphone','brand'=>'Apple','model'=>'iPhone 16 Pro','serial_number'=>'WALKIN-16'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('devices',['device_id'=>$device->device_id,'model'=>'iPhone 16 Pro']);
         $fields=['customer_id'=>$customer->customer_id,'device_id'=>$device->device_id,'preferred_date'=>now()->addDay()->toDateString(),'preferred_start_time'=>'13:00','preferred_end_time'=>'14:00','concern'=>'Back glass repair'];
         $this->post('/repair/appointments',$fields)->assertSessionHasNoErrors();
@@ -199,7 +202,7 @@ class RepairWorkflowTest extends TestCase
             $this->assertTrue($user->is_active);
             $this->actingAs($user)->get('/repair')->assertOk()
                 ->assertSee(ucfirst($role).' dashboard')
-                ->assertSee('No smartphones registered.')
+                ->assertSee('No devices registered.')
                 ->assertSee('No appointments found.')
                 ->assertSee('No repair records yet.')
                 ->assertDontSee('@endif');
@@ -263,11 +266,12 @@ class RepairWorkflowTest extends TestCase
 
     public function test_appointment_booking_enforces_shop_hours_duration_and_date(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         [, $customer, $device] = $this->makeUser('customer', 'time-rules@example.test');
         $this->actingAs($customer->user);
         $base = ['device_id' => $device->device_id, 'preferred_date' => today()->toDateString(), 'concern' => 'Screen repair'];
 
-        $this->from('/repair')->post('/repair/appointments', $base + ['preferred_start_time' => '07:30', 'preferred_end_time' => '08:00'])
+        $this->from('/repair')->post('/repair/appointments', $base + ['preferred_start_time' => '08:30', 'preferred_end_time' => '09:00'])
             ->assertSessionHasErrors('preferred_start_time');
         $this->from('/repair')->post('/repair/appointments', $base + ['preferred_start_time' => '09:00', 'preferred_end_time' => '11:30'])
             ->assertSessionHasErrors('preferred_end_time');
@@ -275,13 +279,16 @@ class RepairWorkflowTest extends TestCase
             ->assertSessionHasErrors('preferred_end_time');
         $this->from('/repair')->post('/repair/appointments', array_merge($base, ['preferred_date' => now()->subDay()->toDateString(), 'preferred_start_time' => '09:00', 'preferred_end_time' => '10:00']))
             ->assertSessionHasErrors('preferred_date');
-        $this->post('/repair/appointments', $base + ['preferred_start_time' => '08:00', 'preferred_end_time' => '08:30'])
+        $this->from('/repair')->post('/repair/appointments', array_merge($base, ['preferred_date' => '2026-12-12', 'preferred_start_time' => '09:00', 'preferred_end_time' => '10:00']))
+            ->assertSessionHasErrors('preferred_date');
+        $this->post('/repair/appointments', $base + ['preferred_start_time' => '09:00', 'preferred_end_time' => '09:30'])
             ->assertSessionHasNoErrors();
         $this->assertDatabaseCount('appointments', 1);
     }
 
     public function test_staff_cannot_complete_future_appointment_and_view_offers_one_repair_record(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         [$staff] = $this->makeUser('clerk', 'future-guard@example.test');
         [, $customer, $device] = $this->makeUser('customer', 'future-customer@example.test');
         $appointment = $this->appointment($customer, $device, 'Confirmed');
@@ -289,14 +296,15 @@ class RepairWorkflowTest extends TestCase
         $this->actingAs($staff)->from('/repair')->patch('/repair/appointments/'.$appointment->appointment_id, ['status' => 'Completed'])
             ->assertSessionHasErrors(['status' => 'This appointment cannot be completed before its scheduled date.']);
         $this->assertDatabaseHas('appointments', ['appointment_id' => $appointment->appointment_id, 'status' => 'Confirmed']);
-        $this->get('/repair')->assertOk()->assertSee('Create repair record')->assertSee('disabled', false);
+        $this->get('/repair')->assertOk()->assertSee('Appointment repair queue')->assertSee('Save repair status')->assertSee('disabled', false);
 
-        RepairRecord::create(['appointment_id' => $appointment->appointment_id, 'device_id' => $device->device_id, 'diagnosis' => 'Screen repair', 'repair_status' => 'Pending', 'cost_estimate' => 250]);
-        $this->get('/repair')->assertOk()->assertDontSee('Create repair record');
+        RepairRecord::create(['appointment_id' => $appointment->appointment_id, 'device_id' => $device->device_id, 'diagnosis' => 'Screen repair', 'repair_status' => 'Completed', 'cost_estimate' => 250]);
+        $this->get('/repair')->assertOk()->assertDontSee('Save repair status');
     }
 
     public function test_customer_cannot_create_more_than_configured_pending_appointments(): void
     {
+        $this->travelTo('2026-12-07 08:00:00');
         [, $customer, $device] = $this->makeUser('customer', 'pending-limit@example.test');
         foreach (range(1, config('shop.max_active_pending_appointments')) as $index) {
             $this->appointment($customer, $device, 'Pending', 'Request '.$index);
