@@ -1,0 +1,73 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kim_apple_tech_app
+    ports:
+      - "${APP_PORT:-8000}:10000"
+    environment:
+      APP_NAME: "Kim Apple Tech Repair Management"
+      APP_ENV: ${APP_ENV:-local}
+      APP_KEY: ${APP_KEY:-base64:8xK9mN2pQ5rT8vX1zA4cE7gJ0lN3pR6tW9yB2dF5hJ8=}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      PORT: "10000"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: ${DB_DATABASE:-kim_apple_tech}
+      DB_USERNAME: ${DB_USERNAME:-kim_admin}
+      DB_PASSWORD: ${DB_PASSWORD:-kim_secret_password}
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: database
+      CACHE_STORE: database
+      BROADCAST_CONNECTION: log
+      MAIN_ADMIN_EMAIL: ${MAIN_ADMIN_EMAIL:-admin@example.test}
+      MAIN_ADMIN_PASSWORD: ${MAIN_ADMIN_PASSWORD:-Password123!}
+      MAIN_ADMIN_NAME: ${MAIN_ADMIN_NAME:-Admin}
+      DEFAULT_CLERK_EMAIL: ${DEFAULT_CLERK_EMAIL:-clerk@example.test}
+      DEFAULT_CLERK_PASSWORD: ${DEFAULT_CLERK_PASSWORD:-Password123!}
+      DEFAULT_CLERK_NAME: ${DEFAULT_CLERK_NAME:-Service Clerk}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-Password123!}
+      DEMO_CLERK_PASSWORD: ${DEMO_CLERK_PASSWORD:-Password123!}
+      DEMO_TECHNICIAN_PASSWORD: ${DEMO_TECHNICIAN_PASSWORD:-Password123!}
+      DEMO_CUSTOMER_PASSWORD: ${DEMO_CUSTOMER_PASSWORD:-Password123!}
+      SEED_ON_BOOT: ${SEED_ON_BOOT:-true}
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@file_get_contents('http://127.0.0.1:10000/health') === 'ok' ? 0 : 1);\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - kim_net
+
+  db:
+    image: postgres:16-alpine
+    container_name: kim_apple_tech_db
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-kim_apple_tech}
+      POSTGRES_USER: ${DB_USERNAME:-kim_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-kim_secret_password}
+    ports:
+      - "${DB_FORWARD_PORT:-5432}:5432"
+    volumes:
+      - kim_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-kim_admin} -d ${DB_DATABASE:-kim_apple_tech}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - kim_net
+
+volumes:
+  kim_pgdata:
+
+networks:
+  kim_net:
+    driver: bridge
