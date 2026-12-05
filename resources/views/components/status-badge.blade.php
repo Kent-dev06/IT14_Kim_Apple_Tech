@@ -1,7 +1,7 @@
 @props(['status'])
 @php
     $variant = match ($status) {
-        'Pending' => 'warning',
+        'Pending', 'Awaiting Customer Approval', 'Pending Parts' => 'warning',
         'Confirmed', 'In Repair' => 'primary',
         'Completed' => 'success',
         'Cancelled', 'No-show' => 'danger',

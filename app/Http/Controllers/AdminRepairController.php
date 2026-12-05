@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TechnicianSpecialty;
 use App\Models\{ActivityLog, Appointment, Customer, Device, RepairRecord, User};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, Gate, Hash};
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AdminRepairController extends Controller
 {
@@ -14,10 +16,16 @@ class AdminRepairController extends Controller
         Gate::authorize('manage-accounts');
         Gate::authorize('view-activity-log');
 
-        $accounts = User::whereIn('role', ['clerk', 'admin'])->orderBy('role')->orderBy('name')->paginate(15, ['*'], 'accounts_page')->withQueryString();
+        $accounts = User::whereIn('role', ['clerk', 'technician', 'admin'])
+            ->withCount('activeRepairAssignments')
+            ->orderBy('role')
+            ->orderBy('name')
+            ->paginate(15, ['*'], 'accounts_page')
+            ->withQueryString();
         $activityLogs = ActivityLog::with('user')->latest('created_at')->paginate(15, ['*'], 'activity_page')->withQueryString();
+        $specialties = TechnicianSpecialty::options();
 
-        return view('repair.admin', compact('accounts', 'activityLogs'));
+        return view('repair.admin', compact('accounts', 'activityLogs', 'specialties'));
     }
 
     public function storeAccount(Request $request)
@@ -26,11 +34,13 @@ class AdminRepairController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', 'in:clerk,admin'],
+            'role' => ['required', Rule::in(['clerk', 'technician', 'admin'])],
+            'specialty' => ['nullable', 'required_if:role,technician', Rule::in(array_keys(TechnicianSpecialty::options()))],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
         $data['name'] = Str::title(trim($data['name']));
+        $data['specialty'] = $data['role'] === 'technician' ? ($data['specialty'] ?? TechnicianSpecialty::All->value) : null;
         $account = User::create(array_merge($data, ['password' => Hash::make($data['password']), 'is_active' => true]));
         $this->log('Account created: '.$account->role, $account);
 
@@ -40,7 +50,7 @@ class AdminRepairController extends Controller
     public function toggleAccount(User $user)
     {
         Gate::authorize('manage-accounts');
-        abort_unless(in_array($user->role, ['clerk', 'admin'], true), 404);
+        abort_unless(in_array($user->role, ['clerk', 'technician', 'admin'], true), 404);
 
         if ($user->role === 'admin' && $user->is_active && User::where('role', 'admin')->where('is_active', true)->count() <= 1) {
             return back()->with('error', 'You cannot deactivate the last active admin account.');
