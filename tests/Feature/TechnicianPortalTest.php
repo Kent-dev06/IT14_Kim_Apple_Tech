@@ -269,5 +269,6 @@ class TechnicianPortalTest extends TestCase
             'diagnosis' => 'Updated diagnosis',
             'cost_estimate' => 5000,
         ])->assertSessionHasErrors('cost_estimate');
+        $this->actingAs($customerUser)->get("/repair")->assertOk()->assertSee("Technician User")->assertSee("2,800.00")->assertSee("Confirmed");
     }
 }

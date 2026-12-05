@@ -80,7 +80,7 @@
                     </tbody></table></div>@endif</div>
             </section>
             <section class="tab-pane fade @if($activeTab==='history') show active @endif" id="history-pane" role="tabpanel" aria-labelledby="history-tab" tabindex="0">
-                <div class="card card-body"><h2 class="h5">Repair history</h2>@if($repairs->isEmpty())<div class="text-center text-secondary py-4"><div class="fs-2" aria-hidden="true">&#128736;</div><p class="mb-0">Your repair records will appear here after service begins.</p></div>@else<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Device</th><th>Diagnosis / parts</th><th>Status</th><th>Completed</th></tr></thead><tbody>@foreach($repairs as $repair)<tr><td>{{ $repair->device->device_type }} · {{ $repair->device->brand }} {{ $repair->device->model }}</td><td>{{ $repair->diagnosis }}<br>{{ $repair->parts_used }}<br>{{ $repair->technician_notes }}</td><td><x-status-badge :status="$repair->repair_status" /></td><td>{{ $repair->date_completed?->format('M d, Y') }}</td></tr>@endforeach</tbody></table></div>@endif</div>
+                <div class="card card-body"><h2 class="h5">Repair history</h2>@if($repairs->isEmpty())<div class="text-center text-secondary py-4"><div class="fs-2" aria-hidden="true">&#128736;</div><p class="mb-0">Your repair records will appear here after service begins.</p></div>@else<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Device</th><th>Technician</th><th>Diagnosis / parts</th><th>Cost</th><th>Status</th><th>Completed</th></tr></thead><tbody>@foreach($repairs as $repair)<tr><td>{{ $repair->device->device_type }} · {{ $repair->device->brand }} {{ $repair->device->model }}</td><td>{{ $repair->activeAssignments->map(fn($a)=>$a->technician?->name)->filter()->implode(', ') ?: 'Pending assignment' }}</td><td>{{ $repair->diagnosis }}<br>{{ $repair->parts_used }}<br>{{ $repair->technician_notes }}</td><td class="font-monospace">@if($repair->cost_confirmed_at)PHP {{ number_format((float)$repair->final_cost,2) }} <span class="badge text-bg-success">Confirmed</span>@else PHP {{ number_format((float)$repair->cost_estimate,2) }} <span class="text-secondary">(Est.)</span>@endif</td><td><x-status-badge :status="$repair->repair_status" /></td><td>{{ $repair->date_completed?->format('M d, Y') }}</td></tr>@endforeach</tbody></table></div>@endif</div>
             </section>
         </div>
     @else
@@ -307,7 +307,27 @@
                                 <div class="col-md-4"><div class="small text-secondary fw-semibold mb-1">Diagnosis</div><p class="mb-0">{{ $repair->diagnosis ?: 'Not provided' }}</p></div>
                                 <div class="col-md-4"><div class="small text-secondary fw-semibold mb-1">Parts used</div><p class="mb-0">{{ $repair->parts_used ?: 'Not provided' }}</p></div>
                                 <div class="col-md-4"><div class="small text-secondary fw-semibold mb-1">Technician notes</div><p class="mb-0">{{ $repair->technician_notes ?: 'No notes yet' }}</p></div>
-                                <div class="col-sm-6"><div class="small text-secondary fw-semibold mb-1">Completed</div><p class="mb-0">{{ $repair->date_completed?->format('M d, Y') ?: 'In progress' }}</p></div>
+                                <div class="col-sm-4">
+                                    <div class="small text-secondary fw-semibold mb-1">Assigned technician</div>
+                                    <p class="mb-0">
+                                        @if($repair->activeAssignments->isNotEmpty())
+                                            {{ $repair->activeAssignments->map(fn ($a) => $a->technician?->name)->filter()->implode(', ') }}
+                                        @else
+                                            Pending assignment
+                                        @endif
+                                    </p>
+                                </div>
+                                <div class="col-sm-4">
+                                    <div class="small text-secondary fw-semibold mb-1">Repair cost</div>
+                                    <p class="mb-0 font-monospace">
+                                        @if($repair->cost_confirmed_at)
+                                            PHP {{ number_format((float) $repair->final_cost, 2) }} <span class="badge text-bg-success ms-1">Confirmed</span>
+                                        @else
+                                            PHP {{ number_format((float) $repair->cost_estimate, 2) }} <span class="text-secondary">(Estimate)</span>
+                                        @endif
+                                    </p>
+                                </div>
+                                <div class="col-sm-4"><div class="small text-secondary fw-semibold mb-1">Completed</div><p class="mb-0">{{ $repair->date_completed?->format('M d, Y') ?: 'In progress' }}</p></div>
                             </div>
                         @endif
                     </article>

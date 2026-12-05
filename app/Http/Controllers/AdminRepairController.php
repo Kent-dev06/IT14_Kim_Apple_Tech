@@ -81,7 +81,7 @@ class AdminRepairController extends Controller
         $stats = [
             'customers' => Customer::whereHas('user', fn ($query) => $query->where('role', 'customer'))->count(),
             'completed_repairs' => $repairsQuery->count(),
-            'revenue_estimate' => (float) (clone $repairsQuery)->sum('cost_estimate'),
+            'revenue_estimate' => (float) (clone $repairsQuery)->selectRaw('COALESCE(SUM(COALESCE(final_cost, cost_estimate)), 0) as total')->value('total'),
             'appointments' => $statusCounts->sum(),
         ];
 
