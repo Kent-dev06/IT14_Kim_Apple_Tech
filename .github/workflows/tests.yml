@@ -113,6 +113,7 @@ jobs:
 
       - name: Run PHPUnit against PostgreSQL 16
         env:
+          APP_KEY: "base64:8xK9mN2pQ5rT8vX1zA4cE7gJ0lN3pR6tW9yB2dF5hJ8="
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
           DB_PORT: "5432"
