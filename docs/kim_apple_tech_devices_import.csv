@@ -1,0 +1,16 @@
+customer_email,first_name,last_name,contact_number,device_type,brand,model,serial_number
+alex.sample@example.test,Alex,Sample,09171234501,Smartphone,Apple,iPhone 15 Pro,F2LZN84K19P0
+jamie.example@example.test,Jamie,Cruz,09171234502,Computer,Apple,MacBook Air M2,C02YW91QMD6R
+rafael.mendoza@example.test,Rafael,Mendoza,09182345611,Smartphone,Apple,iPhone 14 Plus,G6TKM32P91X4
+camille.santos@example.test,Camille,Santos,09193456722,Computer,Apple,MacBook Pro 14 M3,H9PQR45L82W7
+jericho.reyes@example.test,Jericho,Reyes,09204567833,Smartphone,Samsung,Galaxy S24 Ultra,R58W309KLM2N
+patricia.lim@example.test,Patricia,Lim,09215678944,Computer,Dell,XPS 13 9340,8H4K2P3
+daniel.navarro@example.test,Daniel,Navarro,09226789055,Smartphone,Apple,iPhone 13,DN9XL71M40Q8
+bea.villanueva@example.test,Bea,Villanueva,09237890166,Computer,Lenovo,ThinkPad X1 Carbon Gen 11,PF4R92T1
+miguel.soriano@example.test,Miguel,Soriano,09258901277,Smartphone,Xiaomi,Xiaomi 14,384920194857210
+andrea.bautista@example.test,Andrea,Bautista,09269012388,Computer,ASUS,ROG Zephyrus G14,R8NRCX04918234A
+kenneth.aquino@example.test,Kenneth,Aquino,09270123499,Smartphone,Apple,iPhone 12 Pro Max,F17DK83N04V2
+sophia.delacruz@example.test,Sophia,Dela Cruz,09281234510,Computer,HP,Spectre x360 14,5CD3489KLM
+paolo.ramos@example.test,Paolo,Ramos,09292345620,Smartphone,Google,Pixel 8 Pro,39141FDJH00291
+clarisse.tan@example.test,Clarisse,Tan,09353456730,Computer,Acer,Swift Go 14,NXKPEAA0013421
+lorenzo.garcia@example.test,Lorenzo,Garcia,09364567840,Smartphone,Samsung,Galaxy Z Flip 5,R5CW718ABCD9
