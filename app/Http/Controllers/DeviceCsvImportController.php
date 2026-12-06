@@ -28,7 +28,7 @@ class DeviceCsvImportController extends Controller
         }
 
         $rawHeaders = fgetcsv($handle);
-        if (! is_array($rawHeaders) \vert{}\vert{}$rawHeaders === []) {
+        if (! is_array($rawHeaders) ||$rawHeaders === []) {
             fclose($handle);
 
             return back()->withErrors(['devices_csv' => 'The uploaded CSV file is empty.']);
@@ -51,7 +51,7 @@ class DeviceCsvImportController extends Controller
 
         while (($row = fgetcsv($handle)) !== false) {$lineNumber++;
 
-            if ($row === [null] \vert{}\vert{} count(array_filter($row, static fn ($v) => trim((string)$v) !== '')) === 0) {
+            if ($row === [null] || count(array_filter($row, static fn ($v) => trim((string)$v) !== '')) === 0) {
                 continue;
             }
 
@@ -79,7 +79,7 @@ class DeviceCsvImportController extends Controller
             $serial = $data['serial_number'] !== '' ?$data['serial_number'] : null;
             if ($serial !== null) {
                 $serialKey = strtolower($serial);
-                if (isset($seenSerials[$serialKey]) \vert{}\vert{} Device::where('serial_number',$serial)->exists()) {
+                if (isset($seenSerials[$serialKey]) || Device::where('serial_number',$serial)->exists()) {
                     $rowErrors[] = "Row {$lineNumber}: Duplicate serial number \"{$serial}\".";
                     continue;
                 }
