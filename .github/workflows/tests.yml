@@ -44,10 +44,10 @@ jobs:
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: database/database.sqlite
-          DEMO_ADMIN_PASSWORD: "Password123!"
-          DEMO_CLERK_PASSWORD: "Password123!"
-          DEMO_TECHNICIAN_PASSWORD: "Password123!"
-          DEMO_CUSTOMER_PASSWORD: "Password123!"
+          DEMO_ADMIN_PASSWORD: "password"
+          DEMO_CLERK_PASSWORD: "password"
+          DEMO_TECHNICIAN_PASSWORD: "password"
+          DEMO_CUSTOMER_PASSWORD: "password"
         run: php artisan test
 
   postgres-schema-and-tests:
@@ -102,10 +102,10 @@ jobs:
           DB_DATABASE: kim_apple_tech_test
           DB_USERNAME: kim_admin
           DB_PASSWORD: kim_secret_password
-          DEMO_ADMIN_PASSWORD: "Password123!"
-          DEMO_CLERK_PASSWORD: "Password123!"
-          DEMO_TECHNICIAN_PASSWORD: "Password123!"
-          DEMO_CUSTOMER_PASSWORD: "Password123!"
+          DEMO_ADMIN_PASSWORD: "password"
+          DEMO_CLERK_PASSWORD: "password"
+          DEMO_TECHNICIAN_PASSWORD: "password"
+          DEMO_CUSTOMER_PASSWORD: "password"
         run: |
           php artisan migrate:fresh --seed --force
           php artisan migrate:rollback --step=1 --force
@@ -120,10 +120,10 @@ jobs:
           DB_DATABASE: kim_apple_tech_test
           DB_USERNAME: kim_admin
           DB_PASSWORD: kim_secret_password
-          DEMO_ADMIN_PASSWORD: "Password123!"
-          DEMO_CLERK_PASSWORD: "Password123!"
-          DEMO_TECHNICIAN_PASSWORD: "Password123!"
-          DEMO_CUSTOMER_PASSWORD: "Password123!"
+          DEMO_ADMIN_PASSWORD: "password"
+          DEMO_CLERK_PASSWORD: "password"
+          DEMO_TECHNICIAN_PASSWORD: "password"
+          DEMO_CUSTOMER_PASSWORD: "password"
         run: php artisan test
 
   docker-build:
