@@ -271,3 +271,12 @@ body.repair-app { min-height:100vh; color:var(--repair-ink); background:radial-g
 .repair-app [data-notification-menu]>.d-flex:first-child>strong { line-height:1.25; }
 .repair-app [data-notification-menu]>.d-flex:first-child>.d-flex { width:100%; justify-content:space-between; }
 .repair-app [data-notification-menu]>.d-flex:first-child button { margin:0; padding-right:0!important; padding-left:0!important; }
+
+.repair-app .tabular-nums{font-variant-numeric:tabular-nums}
+.repair-app .btn-icon{width:2rem;height:2rem;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:9px}
+.repair-app .table thead th{font-size:.76rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#5b6d85;border-bottom-color:#dce5f1;white-space:nowrap}
+.repair-app .table tbody td{border-bottom-color:#edf2f8}
+.repair-app .table tbody tr:hover{background-color:rgba(238,244,255,.45)}
+.repair-app .card{border-color:#e1e9f4;border-radius:16px}
+
+.repair-app .clerk-stat-card strong.fs-3{font-variant-numeric:tabular-nums}

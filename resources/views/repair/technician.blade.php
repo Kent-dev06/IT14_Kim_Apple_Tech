@@ -7,23 +7,12 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Technician workbench | Kim Apple Tech</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ asset('css/repair-ui.css') }}" rel="stylesheet">
     @vite('resources/js/app.js')
 </head>
 <body class="repair-app">
-<nav class="navbar navbar-dark bg-primary">
-    <div class="container">
-        <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('repair.technician.index') }}">
-            <img class="site-brand-logo" src="{{ asset('images/kim-apple-tech-logo.png') }}" alt="Kim Apple Tech logo">
-            <span>Kim Apple Tech <span class="opacity-75">&middot; Technician</span></span>
-        </a>
-        <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
-            <span class="badge rounded-pill text-bg-light text-primary fw-semibold">{{ $technician->specialtyLabel() }}</span>
-            <x-notification-bell />
-            <form method="post" action="/logout">@csrf<button class="btn btn-outline-light btn-sm">Sign out &middot; {{ $technician->name }}</button></form>
-        </div>
-    </div>
-</nav>
+@include('repair.partials.navbar',['subtitle'=>'Technician','specialtyBadge'=>$technician->specialtyLabel()])
 
 <main class="container py-4">
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
@@ -48,7 +37,7 @@
             <div class="col">
                 <div class="card card-body h-100">
                     <span class="text-secondary small">{{ $label }}</span>
-                    <strong class="fs-3 font-monospace">{{ $count }}</strong>
+                    <strong class="fs-3 font-monospace tabular-nums">{{ $count }}</strong>
                 </div>
             </div>
         @endforeach
@@ -167,7 +156,7 @@
                         @endif
                     </div>
                     <div class="col-md-4 d-flex align-items-end">
-                        <button class="btn btn-primary w-100">Update ticket</button>
+                        <button class="btn btn-primary w-100"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Update ticket</button>
                     </div>
                 </form>
             @endif
