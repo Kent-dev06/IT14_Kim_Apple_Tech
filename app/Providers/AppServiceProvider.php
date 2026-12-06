@@ -13,17 +13,11 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         Appointment::observe(AppointmentObserver::class);
@@ -31,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::useBootstrapFive();
         Gate::define('manage-repairs', fn (User $user) => in_array($user->role, ['clerk', 'admin'], true));
+        Gate::define('technician-portal', fn (User $user) => $user->role === 'technician');
+        Gate::define('assign-technicians', fn (User $user) => $user->role === 'admin');
+        Gate::define('confirm-repair-cost', fn (User $user) => in_array($user->role, ['clerk', 'admin'], true));
         Gate::define('access-customer-tools', fn (User $user) => in_array($user->role, ['customer', 'clerk', 'admin'], true));
         Gate::define('update-own-profile', fn (User $user) => $user->role === 'customer');
         Gate::define('manage-accounts', fn (User $user) => $user->role === 'admin');

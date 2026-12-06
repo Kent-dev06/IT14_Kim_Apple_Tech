@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Device;
+use App\Models\RepairActivityLog;
+use App\Models\RepairAssignment;
 use App\Models\RepairRecord;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -15,8 +17,10 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->user('Demo Admin', 'demo.admin@example.test', 'admin');
+        $admin = $this->user('Demo Admin', 'demo.admin@example.test', 'admin');
         $this->user('Demo Clerk', 'demo.clerk@example.test', 'clerk');
+        $laptopTech = $this->user('Marco Reyes', 'marco.tech@example.test', 'technician', 'laptop');
+        $this->user('Carlo Mendoza', 'carlo.tech@example.test', 'technician', 'mobile_phone');
         $customerUser = $this->user('Alex Sample', 'alex.sample@example.test', 'customer');
         $secondCustomerUser = $this->user('Jamie Example', 'jamie.example@example.test', 'customer');
 
@@ -39,9 +43,9 @@ class DemoSeeder extends Seeder
             'model' => 'iPhone 15',
         ]);
         $secondDevice = Device::updateOrCreate(['customer_id' => $secondCustomer->customer_id, 'serial_number' => 'DEMO-KAT-002'], [
-            'device_type' => 'Smartphone',
-            'brand' => 'Samsung',
-            'model' => 'Galaxy A55',
+            'device_type' => 'Laptop',
+            'brand' => 'Apple',
+            'model' => 'MacBook Air M2',
         ]);
 
         $completedAppointment = Appointment::updateOrCreate([
@@ -64,24 +68,59 @@ class DemoSeeder extends Seeder
             'technician_notes' => 'Function tested after replacement',
             'repair_status' => 'Completed',
             'cost_estimate' => 2500,
+            'final_cost' => 2500,
+            'cost_confirmed_by' => $admin->user_id,
+            'cost_confirmed_at' => now(),
             'date_completed' => today()->toDateString(),
         ]);
 
-        Appointment::updateOrCreate([
+        $activeAppointment = Appointment::updateOrCreate([
             'customer_id' => $secondCustomer->customer_id,
             'device_id' => $secondDevice->device_id,
-            'concern' => 'Charging port inspection',
+            'concern' => 'Charging port and logic board inspection',
         ], [
-            'preferred_date' => today()->addDay()->toDateString(),
+            'preferred_date' => today()->toDateString(),
             'preferred_start_time' => '11:00',
             'preferred_end_time' => '12:00',
-            'status' => 'Pending',
+            'confirmed_date' => today()->toDateString(),
+            'confirmed_start_time' => '11:00',
+            'confirmed_end_time' => '12:00',
+            'status' => 'Confirmed',
+        ]);
+
+        $activeRepair = RepairRecord::updateOrCreate(['appointment_id' => $activeAppointment->appointment_id], [
+            'device_id' => $secondDevice->device_id,
+            'diagnosis' => 'Initial USB-C power draw check in progress',
+            'parts_used' => null,
+            'technician_notes' => 'Device received at front desk',
+            'repair_status' => 'Diagnosing',
+            'cost_estimate' => 3800,
+        ]);
+
+        RepairAssignment::updateOrCreate([
+            'repair_id' => $activeRepair->repair_id,
+            'technician_id' => $laptopTech->user_id,
+            'is_active' => true,
+        ], [
+            'assigned_by' => $admin->user_id,
+            'role_type' => 'primary',
+            'assigned_at' => now(),
+        ]);
+
+        RepairActivityLog::firstOrCreate([
+            'repair_id' => $activeRepair->repair_id,
+            'action' => 'Technician assigned',
+        ], [
+            'user_id' => $admin->user_id,
+            'from_status' => 'Received',
+            'to_status' => 'Diagnosing',
+            'notes' => 'Assigned primary technician Marco Reyes',
         ]);
     }
 
-    private function user(string $name, string $email, string $role): User
+    private function user(string $name, string $email, string $role, ?string $specialty = null): User
     {
-        $password = config('demo.passwords.'.$role);
+        $password = config('demo.passwords.'.$role) ?? env('DEMO_'.strtoupper($role).'_PASSWORD');
 
         if (! is_string($password) || strlen($password) < 8) {
             throw new RuntimeException('Set DEMO_'.strtoupper($role).'_PASSWORD in the environment to seed demo accounts.');
@@ -91,6 +130,7 @@ class DemoSeeder extends Seeder
             'name' => $name,
             'password' => Hash::make($password),
             'role' => $role,
+            'specialty' => $specialty,
             'is_active' => true,
         ]);
     }

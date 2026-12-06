@@ -1,0 +1,138 @@
+name: Laravel PHPUnit CI
+
+on:
+  push:
+    branches: [ main, "feat/**" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  phpunit-sqlite:
+    name: PHPUnit (SQLite)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, pdo_pgsql, bcmath, zip
+          coverage: none
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Composer & NPM dependencies and build assets
+        run: |
+          composer install --no-interaction --prefer-dist --optimize-autoloader
+          npm ci
+          npm run build
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+
+      - name: Run PHPUnit test suite
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: database/database.sqlite
+          DEMO_ADMIN_PASSWORD: "Password123!"
+          DEMO_CLERK_PASSWORD: "Password123!"
+          DEMO_TECHNICIAN_PASSWORD: "Password123!"
+          DEMO_CUSTOMER_PASSWORD: "Password123!"
+        run: php artisan test
+
+  postgres-schema-and-tests:
+    name: Migrations & PHPUnit (PostgreSQL 16)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: kim_apple_tech_test
+          POSTGRES_USER: kim_admin
+          POSTGRES_PASSWORD: kim_secret_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U kim_admin -d kim_apple_tech_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_pgsql, bcmath, zip
+          coverage: none
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Composer & NPM dependencies and build assets
+        run: |
+          composer install --no-interaction --prefer-dist --optimize-autoloader
+          npm ci
+          npm run build
+
+      - name: Verify PostgreSQL migrations and seeder
+        env:
+          APP_ENV: local
+          APP_KEY: "base64:8xK9mN2pQ5rT8vX1zA4cE7gJ0lN3pR6tW9yB2dF5hJ8="
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+          DB_DATABASE: kim_apple_tech_test
+          DB_USERNAME: kim_admin
+          DB_PASSWORD: kim_secret_password
+          DEMO_ADMIN_PASSWORD: "Password123!"
+          DEMO_CLERK_PASSWORD: "Password123!"
+          DEMO_TECHNICIAN_PASSWORD: "Password123!"
+          DEMO_CUSTOMER_PASSWORD: "Password123!"
+        run: |
+          php artisan migrate:fresh --seed --force
+          php artisan migrate:rollback --step=1 --force
+          php artisan migrate --force
+
+      - name: Run PHPUnit against PostgreSQL 16
+        env:
+          APP_KEY: "base64:8xK9mN2pQ5rT8vX1zA4cE7gJ0lN3pR6tW9yB2dF5hJ8="
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+          DB_DATABASE: kim_apple_tech_test
+          DB_USERNAME: kim_admin
+          DB_PASSWORD: kim_secret_password
+          DEMO_ADMIN_PASSWORD: "Password123!"
+          DEMO_CLERK_PASSWORD: "Password123!"
+          DEMO_TECHNICIAN_PASSWORD: "Password123!"
+          DEMO_CUSTOMER_PASSWORD: "Password123!"
+        run: php artisan test
+
+  docker-build:
+    name: Docker Image Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production container image
+        run: docker build -t kim-apple-tech:ci .

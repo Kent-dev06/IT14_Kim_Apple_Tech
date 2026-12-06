@@ -80,7 +80,7 @@
                     </tbody></table></div>@endif</div>
             </section>
             <section class="tab-pane fade @if($activeTab==='history') show active @endif" id="history-pane" role="tabpanel" aria-labelledby="history-tab" tabindex="0">
-                <div class="card card-body"><h2 class="h5">Repair history</h2>@if($repairs->isEmpty())<div class="text-center text-secondary py-4"><div class="fs-2" aria-hidden="true">&#128736;</div><p class="mb-0">Your repair records will appear here after service begins.</p></div>@else<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Device</th><th>Diagnosis / parts</th><th>Status</th><th>Completed</th></tr></thead><tbody>@foreach($repairs as $repair)<tr><td>{{ $repair->device->device_type }} · {{ $repair->device->brand }} {{ $repair->device->model }}</td><td>{{ $repair->diagnosis }}<br>{{ $repair->parts_used }}<br>{{ $repair->technician_notes }}</td><td><x-status-badge :status="$repair->repair_status" /></td><td>{{ $repair->date_completed?->format('M d, Y') }}</td></tr>@endforeach</tbody></table></div>@endif</div>
+                <div class="card card-body"><h2 class="h5">Repair history</h2>@if($repairs->isEmpty())<div class="text-center text-secondary py-4"><div class="fs-2" aria-hidden="true">&#128736;</div><p class="mb-0">Your repair records will appear here after service begins.</p></div>@else<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Device</th><th>Technician</th><th>Diagnosis / parts</th><th>Cost</th><th>Status</th><th>Completed</th></tr></thead><tbody>@foreach($repairs as $repair)<tr><td>{{ $repair->device->device_type }} · {{ $repair->device->brand }} {{ $repair->device->model }}</td><td>{{ $repair->activeAssignments->map(fn($a)=>$a->technician?->name)->filter()->implode(', ') ?: 'Pending assignment' }}</td><td>{{ $repair->diagnosis }}<br>{{ $repair->parts_used }}<br>{{ $repair->technician_notes }}</td><td class="font-monospace">@if($repair->cost_confirmed_at)PHP {{ number_format((float)$repair->final_cost,2) }} <span class="badge text-bg-success">Confirmed</span>@else PHP {{ number_format((float)$repair->cost_estimate,2) }} <span class="text-secondary">(Est.)</span>@endif</td><td><x-status-badge :status="$repair->repair_status" /></td><td>{{ $repair->date_completed?->format('M d, Y') }}</td></tr>@endforeach</tbody></table></div>@endif</div>
             </section>
         </div>
     @else
@@ -190,7 +190,7 @@
                 @if($canManageRepairs)
                     <form method="get" action="/repair" class="row g-2 mb-4 p-3 bg-light rounded-3">
                         <div class="col-sm-6 col-lg-4"><label class="form-label" for="repair_search">Customer</label><input id="repair_search" class="form-control" name="search" value="{{ request('search') }}" placeholder="Customer name"></div>
-                        <div class="col-sm-6 col-lg-3"><label class="form-label" for="repair_status">Repair status</label><select id="repair_status" class="form-select" name="repair_status"><option value="">All statuses</option>@foreach(['Pending','Received','Diagnosing','In Repair','Ready for Pickup','Completed'] as $s)<option value="{{ $s }}" @selected(request('repair_status')===$s)>{{ $s }}</option>@endforeach</select></div>
+                        <div class="col-sm-6 col-lg-3"><label class="form-label" for="repair_status">Repair status</label><select id="repair_status" class="form-select" name="repair_status"><option value="">All statuses</option>@foreach(\App\Enums\RepairStatus::values() as $s)<option value="{{ $s }}" @selected(request('repair_status')===$s)>{{ $s }}</option>@endforeach</select></div>
                         <div class="col-sm-6 col-lg-2"><label class="form-label" for="repair_from">From</label><input id="repair_from" class="form-control" type="date" name="from" value="{{ request('from') }}"></div>
                         <div class="col-sm-6 col-lg-2"><label class="form-label" for="repair_to">To</label><input id="repair_to" class="form-control" type="date" name="to" value="{{ request('to') }}"></div>
                         <div class="col-12 col-lg-1 d-grid align-items-end"><button class="btn btn-outline-primary">Go</button></div>
@@ -203,24 +203,131 @@
                             <div class="d-flex align-items-center gap-2 flex-wrap"><x-status-badge :status="$repair->repair_status" />@can('hard-delete-records')<button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteRecordModal" data-action="{{ route('repair.admin.records.destroy',['type'=>'repair','id'=>$repair->repair_id]) }}" data-title="Delete repair record?" data-message="This permanently deletes this repair record.">Delete</button>@endcan</div>
                         </div>
                         @if($canManageRepairs)
+                            <div class="border rounded-3 p-3 mb-3 bg-light">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <span class="small fw-semibold text-uppercase text-secondary">Assigned technicians</span>
+                                    @if($repair->cost_confirmed_at)
+                                        <span class="badge text-bg-success font-monospace">Final cost confirmed: PHP {{ number_format((float) $repair->final_cost, 2) }} ({{ $repair->costConfirmedBy?->name ?? 'Staff' }})</span>
+                                    @else
+                                        <span class="badge text-bg-light border text-secondary font-monospace">Estimate: PHP {{ number_format((float) $repair->cost_estimate, 2) }} &middot; Unconfirmed</span>
+                                    @endif
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    @forelse($repair->activeAssignments as $assignment)
+                                        <span class="badge {{ $assignment->role_type === 'primary' ? 'text-bg-primary' : 'text-bg-secondary' }} d-inline-flex align-items-center gap-1">
+                                            {{ $assignment->technician?->name }} ({{ ucfirst($assignment->role_type) }} &middot; {{ $assignment->technician?->specialtyLabel() }})
+                                            @can('assign-technicians')
+                                                <form method="post" action="{{ route('repair.repairs.unassign', [$repair, $assignment]) }}" class="d-inline ms-1">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn-close btn-close-white" style="font-size:0.55rem" aria-label="Unassign {{ $assignment->technician?->name }}"></button>
+                                                </form>
+                                            @endcan
+                                        </span>
+                                    @empty
+                                        <span class="small text-secondary">No technician assigned yet.</span>
+                                    @endforelse
+                                </div>
+
+                                @can('assign-technicians')
+                                    <form method="post" action="{{ route('repair.repairs.assign', $repair) }}" class="row g-2 align-items-end mt-1">
+                                        @csrf
+                                        <div class="col-sm-6">
+                                            <label class="form-label small mb-1" for="assign_tech_{{ $repair->repair_id }}">Technician</label>
+                                            <select id="assign_tech_{{ $repair->repair_id }}" class="form-select form-select-sm" name="technician_id" required>
+                                                <option value="">Choose technician</option>
+                                                @foreach($technicians as $tech)
+                                                    <option value="{{ $tech->user_id }}">{{ $tech->name }} &middot; {{ $tech->specialtyLabel() }} ({{ $tech->active_repair_assignments_count }} active)</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-3">
+                                            <label class="form-label small mb-1" for="assign_role_{{ $repair->repair_id }}">Assignment</label>
+                                            <select id="assign_role_{{ $repair->repair_id }}" class="form-select form-select-sm" name="role_type" required>
+                                                <option value="primary">Primary</option>
+                                                <option value="secondary">Secondary</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-3 d-grid">
+                                            <button class="btn btn-sm btn-outline-primary">Assign</button>
+                                        </div>
+                                    </form>
+                                @endcan
+
+                                @can('confirm-repair-cost')
+                                    <form method="post" action="{{ route('repair.repairs.confirm-cost', $repair) }}" class="row g-2 align-items-end mt-2 pt-2 border-top">
+                                        @csrf
+                                        @method('PATCH')
+                                        <div class="col-sm-7">
+                                            <label class="form-label small mb-1" for="confirm_cost_{{ $repair->repair_id }}">Confirm final cost (PHP)</label>
+                                            <input id="confirm_cost_{{ $repair->repair_id }}" class="form-control form-control-sm font-monospace" type="number" min="0" step="0.01" name="final_cost" value="{{ $repair->final_cost ?? $repair->cost_estimate }}" required>
+                                        </div>
+                                        <div class="col-sm-5 d-grid">
+                                            <button class="btn btn-sm btn-outline-success">Confirm final cost</button>
+                                        </div>
+                                    </form>
+                                @endcan
+                            </div>
+
                             <form method="post" id="repairForm{{ $repair->repair_id }}" action="/repair/repairs/{{ $repair->repair_id }}">
                                 @csrf @method('PATCH')
                                 <div class="row g-3 align-items-end">
                                     <div class="col-md-4"><label class="form-label" for="diagnosis{{ $repair->repair_id }}">Diagnosis</label><textarea id="diagnosis{{ $repair->repair_id }}" class="form-control" rows="3" name="diagnosis" placeholder="Diagnosis">{{ $repair->diagnosis }}</textarea></div>
                                     <div class="col-md-4"><label class="form-label" for="parts{{ $repair->repair_id }}">Parts used</label><textarea id="parts{{ $repair->repair_id }}" class="form-control" rows="3" name="parts_used" placeholder="Parts used">{{ $repair->parts_used }}</textarea></div>
                                     <div class="col-md-4"><label class="form-label" for="notes{{ $repair->repair_id }}">Technician notes</label><textarea id="notes{{ $repair->repair_id }}" class="form-control" rows="3" name="technician_notes" placeholder="Technician notes">{{ $repair->technician_notes }}</textarea></div>
-                                    <div class="col-sm-6 col-lg-3"><label class="form-label" for="status{{ $repair->repair_id }}">Repair status</label><select id="status{{ $repair->repair_id }}" class="form-select" name="repair_status">@foreach(['Pending','Received','Diagnosing','In Repair','Ready for Pickup','Completed'] as $s)<option value="{{ $s }}" @selected($repair->repair_status===$s)>{{ $s }}</option>@endforeach</select></div>
+                                    <div class="col-sm-6 col-lg-3"><label class="form-label" for="status{{ $repair->repair_id }}">Repair status</label><select id="status{{ $repair->repair_id }}" class="form-select" name="repair_status">@foreach(\App\Enums\RepairStatus::values() as $s)<option value="{{ $s }}" @selected($repair->repair_status===$s)>{{ $s }}</option>@endforeach</select></div>
                                     <div class="col-sm-6 col-lg-3"><label class="form-label" for="repair_cost{{ $repair->repair_id }}">Cost estimate</label><input id="repair_cost{{ $repair->repair_id }}" form="repairForm{{ $repair->repair_id }}" class="form-control" type="number" min="0" step="0.01" name="cost_estimate" value="{{ $repair->cost_estimate }}"></div>
                                     <div class="col-sm-6 col-lg-3"><label class="form-label" for="repair_date{{ $repair->repair_id }}">Completed date</label><input id="repair_date{{ $repair->repair_id }}" form="repairForm{{ $repair->repair_id }}" class="form-control" type="date" name="date_completed" value="{{ optional($repair->date_completed)->format('Y-m-d') }}"></div>
                                     <div class="col-sm-6 col-lg-3 d-grid"><button class="btn btn-primary">Save repair progress</button></div>
                                 </div>
                             </form>
+                            @if($repair->repairActivityLogs->isNotEmpty())
+                                <details class="mt-3 pt-2 border-top">
+                                    <summary class="small fw-semibold text-secondary" style="cursor:pointer">Repair activity log ({{ $repair->repairActivityLogs->count() }})</summary>
+                                    <ul class="list-group list-group-flush mt-2">
+                                        @foreach($repair->repairActivityLogs as $activity)
+                                            <li class="list-group-item px-0 py-1 small d-flex flex-wrap justify-content-between gap-2">
+                                                <span>
+                                                    <strong>{{ $activity->action }}</strong>
+                                                    @if($activity->from_status && $activity->to_status && $activity->from_status !== $activity->to_status)
+                                                        <span class="text-secondary">({{ $activity->from_status }} &rarr; {{ $activity->to_status }})</span>
+                                                    @endif
+                                                    @if($activity->notes)
+                                                        <span class="text-secondary">&mdash; {{ $activity->notes }}</span>
+                                                    @endif
+                                                </span>
+                                                <span class="text-secondary font-monospace">{{ $activity->user?->name ?? 'System' }} &middot; {{ $activity->created_at?->format('M d, H:i') }}</span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                            @endif
                         @else
                             <div class="row g-3">
                                 <div class="col-md-4"><div class="small text-secondary fw-semibold mb-1">Diagnosis</div><p class="mb-0">{{ $repair->diagnosis ?: 'Not provided' }}</p></div>
                                 <div class="col-md-4"><div class="small text-secondary fw-semibold mb-1">Parts used</div><p class="mb-0">{{ $repair->parts_used ?: 'Not provided' }}</p></div>
                                 <div class="col-md-4"><div class="small text-secondary fw-semibold mb-1">Technician notes</div><p class="mb-0">{{ $repair->technician_notes ?: 'No notes yet' }}</p></div>
-                                <div class="col-sm-6"><div class="small text-secondary fw-semibold mb-1">Completed</div><p class="mb-0">{{ $repair->date_completed?->format('M d, Y') ?: 'In progress' }}</p></div>
+                                <div class="col-sm-4">
+                                    <div class="small text-secondary fw-semibold mb-1">Assigned technician</div>
+                                    <p class="mb-0">
+                                        @if($repair->activeAssignments->isNotEmpty())
+                                            {{ $repair->activeAssignments->map(fn ($a) => $a->technician?->name)->filter()->implode(', ') }}
+                                        @else
+                                            Pending assignment
+                                        @endif
+                                    </p>
+                                </div>
+                                <div class="col-sm-4">
+                                    <div class="small text-secondary fw-semibold mb-1">Repair cost</div>
+                                    <p class="mb-0 font-monospace">
+                                        @if($repair->cost_confirmed_at)
+                                            PHP {{ number_format((float) $repair->final_cost, 2) }} <span class="badge text-bg-success ms-1">Confirmed</span>
+                                        @else
+                                            PHP {{ number_format((float) $repair->cost_estimate, 2) }} <span class="text-secondary">(Estimate)</span>
+                                        @endif
+                                    </p>
+                                </div>
+                                <div class="col-sm-4"><div class="small text-secondary fw-semibold mb-1">Completed</div><p class="mb-0">{{ $repair->date_completed?->format('M d, Y') ?: 'In progress' }}</p></div>
                             </div>
                         @endif
                     </article>
