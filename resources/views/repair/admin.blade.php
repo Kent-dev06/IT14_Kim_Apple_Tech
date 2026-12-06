@@ -12,7 +12,10 @@
     @vite('resources/js/app.js')
 </head>
 <body class="repair-app">
+<div class="repair-shell">
 @include('repair.partials.navbar',['subtitle'=>'Admin'])
+<div class="repair-workspace">
+@include('repair.partials.topbar',['showClock'=>false])
 <main class="container py-4">
     @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
@@ -45,6 +48,9 @@
         @forelse($activityLogs as $entry)<tr><td class="tabular-nums">{{ $entry->created_at->format('M d, Y H:i') }}</td><td>{{ $entry->user?->name ?? 'Deleted account' }}</td><td>{{ $entry->action }}</td><td>{{ $entry->model }}</td></tr>@empty<tr><td colspan="4" class="text-center text-secondary py-4">No activity has been recorded yet.</td></tr>@endforelse
     </tbody></table></div>{{ $activityLogs->links() }}</section>
 </main>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const roleSelect = document.getElementById('account_role');
 const specialtyWrap = document.getElementById('specialtyFieldWrap');
