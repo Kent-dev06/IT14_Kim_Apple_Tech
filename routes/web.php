@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminRepairController as RepairAdmin;
+use App\Http\Controllers\DeviceCsvImportController;
 use App\Http\Controllers\RepairAssignmentController as RepairAssignments;
 use App\Http\Controllers\RepairManagementController as Repair;
 use App\Http\Controllers\RepairNotificationController as RepairNotifications;
@@ -56,6 +57,7 @@ Route::middleware(['auth', 'active', 'no-auth-cache'])->prefix('repair')->group(
         Route::get('/reports', [Repair::class, 'reports']);
         Route::post('/customers', [Repair::class, 'walkin']);
         Route::patch('/customers/{customer}', [Repair::class, 'updateCustomer']);
+        Route::post('/devices/import', DeviceCsvImportController::class)->name('repair.devices.import');
         Route::patch('/devices/{device}', [Repair::class, 'updateDevice']);
         Route::patch('/appointments/{appointment}', [Repair::class, 'schedule']);
         Route::post('/repairs', [Repair::class, 'repair']);
