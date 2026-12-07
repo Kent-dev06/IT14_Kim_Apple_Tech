@@ -12,7 +12,8 @@
     @vite('resources/js/app.js')
     <style>
         @media print {
-            nav, .no-print, .notification-dropdown { display: none !important; }
+            nav, aside, .repair-sidebar, .repair-mobile-topbar, .repair-utility-bar, .no-print, .notification-dropdown { display: none !important; }
+            .repair-shell { display: block !important; }
             body, .repair-app { background: #fff !important; }
             main { max-width: 100% !important; padding: 0 !important; }
             .card { border: 1px solid #ddd !important; box-shadow: none !important; break-inside: avoid; }
@@ -20,7 +21,10 @@
     </style>
 </head>
 <body class="repair-app">
+<div class="repair-shell">
 @include('repair.partials.navbar',['subtitle'=>'Analytics'])
+<div class="repair-workspace">
+@include('repair.partials.topbar',['showClock'=>false])
 <main class="container py-4">
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
@@ -47,6 +51,9 @@
         </section>
     @endif
 </main>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 @if($stats['appointments'] > 0)
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>

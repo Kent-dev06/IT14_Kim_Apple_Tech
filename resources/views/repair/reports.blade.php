@@ -12,7 +12,10 @@
     @vite('resources/js/app.js')
 </head>
 <body class="repair-app">
+<div class="repair-shell">
 @include('repair.partials.navbar',['subtitle'=>'Service reports'])
+<div class="repair-workspace">
+@include('repair.partials.topbar',['showClock'=>false])
 <main class="container py-4">
     <div class="mb-4"><span class="text-primary fw-bold text-uppercase small">Staff workspace</span><h1 class="h2 mt-1 mb-2">Service reports</h1><p class="text-secondary mb-0">Appointment dates and completed device repairs for the selected period.</p></div>
     <form method="get" class="card card-body mb-4"><div class="row g-3 align-items-end">
@@ -33,6 +36,9 @@
         @forelse($repairs as $repair)<tr><td>{{ $repair->date_completed?->format('Y-m-d') }}</td><td>{{ $repair->appointment->customer->first_name }} {{ $repair->appointment->customer->last_name }}</td><td>{{ $repair->device->device_type }} · {{ $repair->device->brand }} {{ $repair->device->model }}</td><td>{{ $repair->diagnosis }}</td><td class="text-end font-monospace tabular-nums">PHP {{ number_format((float) ($repair->final_cost ?? $repair->cost_estimate), 2) }} @if($repair->cost_confirmed_at)<span class="badge text-bg-success">Confirmed</span>@endif</td></tr>@empty<tr><td colspan="5" class="text-center text-secondary py-4">No completed repairs match this date range.</td></tr>@endforelse
     </tbody></table></div>{{ $repairs->links() }}</section>
 </main>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>window.addEventListener('pageshow', event => { if (event.persisted) fetch('/repair/session-check', { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(response => { if (!response.ok) window.location.replace('/login'); }).catch(() => window.location.replace('/login')); });</script>
 </body>
 </html>

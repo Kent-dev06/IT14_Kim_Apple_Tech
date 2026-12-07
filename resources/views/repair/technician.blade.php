@@ -12,8 +12,10 @@
     @vite('resources/js/app.js')
 </head>
 <body class="repair-app">
+<div class="repair-shell">
 @include('repair.partials.navbar',['subtitle'=>'Technician','specialtyBadge'=>$technician->specialtyLabel()])
-
+<div class="repair-workspace">
+@include('repair.partials.topbar',['showClock'=>false])
 <main class="container py-4">
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="alert alert-danger" role="alert">{{ session('error') }}</div>@endif
@@ -194,6 +196,8 @@
 
     <div class="mt-3">{{ $tickets->links() }}</div>
 </main>
+</div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
