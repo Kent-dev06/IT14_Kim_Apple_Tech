@@ -149,8 +149,9 @@ class RepairWorkflowTest extends TestCase
         [$staff]= $this->makeUser('clerk','report-staff@example.test');
         [, $customer,$device]=$this->makeUser('customer','report-customer@example.test');
         $this->appointment($customer,$device);
-        $this->actingAs($staff)->get('/repair?search=Casey')->assertOk()->assertSee('Casey Customer')->assertSee('Pending requests')->assertSee('Customers');
-        $this->get('/repair?status=Pending&from='.now()->addDay()->toDateString())->assertOk()->assertSee('Casey Customer');
+        $this->actingAs($staff)->get('/repair')->assertOk()->assertSee('Pending requests')->assertSee('Customers');
+        $this->get('/repair/customers?search=Casey')->assertOk()->assertSee('Casey Customer');
+        $this->get('/repair/appointments?status=Pending&from='.now()->addDay()->toDateString())->assertOk()->assertSee('Casey Customer');
         $this->get('/repair/reports?from='.now()->toDateString().'&to='.now()->addDays(3)->toDateString())->assertOk()->assertSee('Service reports');
     }
 
@@ -189,7 +190,8 @@ class RepairWorkflowTest extends TestCase
         $appointment=$this->appointment($customer,$device,'Confirmed');
         $this->appointment($customer,$device,'Pending','Charging inspection');
         $repair=RepairRecord::create(['appointment_id'=>$appointment->appointment_id,'device_id'=>$device->device_id,'diagnosis'=>'Battery service','repair_status'=>'Pending','cost_estimate'=>100]);
-        $this->actingAs($staff)->get('/repair?repair_status=Pending')->assertOk()->assertSee('Battery service')->assertSee('<span>Customers</span><strong class="fs-3">1</strong>',false)->assertSee('<span>Pending requests</span><strong class="fs-3">1</strong>',false);
+        $this->actingAs($staff)->get('/repair')->assertOk()->assertSee('<span>Customers</span><strong class="fs-3">1</strong>',false)->assertSee('<span>Pending requests</span><strong class="fs-3">1</strong>',false);
+        $this->get('/repair/records?repair_status=Pending')->assertOk()->assertSee('Battery service');
         $repair->update(['repair_status'=>'Completed','date_completed'=>now()->toDateString()]);
         $this->get('/repair/reports?from='.now()->toDateString().'&to='.now()->toDateString())->assertOk()->assertSeeInOrder(['Completed repairs','1 record','Battery service'])->assertSee('Confirmed schedule');
     }
@@ -202,10 +204,14 @@ class RepairWorkflowTest extends TestCase
             $this->assertTrue($user->is_active);
             $this->actingAs($user)->get('/repair')->assertOk()
                 ->assertSee(ucfirst($role).' dashboard')
-                ->assertSee('No devices registered.')
-                ->assertSee('No appointments found.')
-                ->assertSee('No repair records yet.')
+                ->assertDontSee('Find a customer')
+                ->assertDontSee('Start an appointment')
+                ->assertDontSee('Welcome a new customer')
                 ->assertDontSee('@endif');
+            $this->get('/repair/customers')->assertOk()->assertDontSee('@endif');
+            $this->get('/repair/devices')->assertOk()->assertSee('No devices registered.')->assertDontSee('@endif');
+            $this->get('/repair/appointments')->assertOk()->assertSee('No appointments found.')->assertDontSee('@endif');
+            $this->get('/repair/records')->assertOk()->assertSee('No repair records yet.')->assertDontSee('@endif');
             $this->get('/repair/reports')->assertOk();
         }
     }
@@ -236,7 +242,9 @@ class RepairWorkflowTest extends TestCase
         [, $otherCustomer] = $this->makeUser('customer', 'hidden-customer@example.test');
         $otherCustomer->update(['first_name' => 'Zoe', 'last_name' => 'Unlisted']);
 
-        $this->actingAs($staff)->get('/repair?search=Casey')->assertOk()
+        $this->actingAs($staff)->get('/repair/customers?search=Casey')->assertOk()
+            ->assertDontSee('Zoe Unlisted');
+        $this->get('/repair/devices')->assertOk()
             ->assertSee('Zoe Unlisted · hidden-customer@example.test');
     }
 
@@ -247,7 +255,8 @@ class RepairWorkflowTest extends TestCase
         $appointment = $this->appointment($customer, $device, 'Completed');
         RepairRecord::create(['appointment_id' => $appointment->appointment_id, 'device_id' => $device->device_id, 'diagnosis' => 'Analytics screen repair', 'repair_status' => 'Completed', 'cost_estimate' => 500, 'date_completed' => now()->toDateString()]);
 
-        $this->actingAs($admin)->get('/repair')->assertOk()->assertSee('Admin dashboard')->assertSee('Analytics screen repair');
+        $this->actingAs($admin)->get('/repair')->assertOk()->assertSee('Admin dashboard')->assertDontSee('Analytics screen repair');
+        $this->get('/repair/records')->assertOk()->assertSee('Analytics screen repair');
         $this->get('/repair/admin')->assertOk()->assertSee('Accounts &amp; activity', false)->assertSee('admin-pages@example.test');
         $this->get('/repair/admin/reports')->assertOk()->assertSee('Appointment status breakdown')->assertSee('PHP 500.00')->assertDontSee('Analytics screen repair');
     }
@@ -293,13 +302,13 @@ class RepairWorkflowTest extends TestCase
         [, $customer, $device] = $this->makeUser('customer', 'future-customer@example.test');
         $appointment = $this->appointment($customer, $device, 'Confirmed');
 
-        $this->actingAs($staff)->from('/repair')->patch('/repair/appointments/'.$appointment->appointment_id, ['status' => 'Completed'])
+        $this->actingAs($staff)->from('/repair/appointments')->patch('/repair/appointments/'.$appointment->appointment_id, ['status' => 'Completed'])
             ->assertSessionHasErrors(['status' => 'This appointment cannot be completed before its scheduled date.']);
         $this->assertDatabaseHas('appointments', ['appointment_id' => $appointment->appointment_id, 'status' => 'Confirmed']);
-        $this->get('/repair')->assertOk()->assertSee('Appointment repair queue')->assertSee('Save repair status')->assertSee('disabled', false);
+        $this->get('/repair/appointments')->assertOk()->assertSee('Appointment repair queue')->assertSee('Save repair status')->assertSee('disabled', false);
 
         RepairRecord::create(['appointment_id' => $appointment->appointment_id, 'device_id' => $device->device_id, 'diagnosis' => 'Screen repair', 'repair_status' => 'Completed', 'cost_estimate' => 250]);
-        $this->get('/repair')->assertOk()->assertDontSee('Save repair status');
+        $this->get('/repair/appointments')->assertOk()->assertDontSee('Save repair status');
     }
 
     public function test_customer_cannot_create_more_than_configured_pending_appointments(): void
