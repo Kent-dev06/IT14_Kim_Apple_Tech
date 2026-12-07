@@ -54,6 +54,10 @@ Route::middleware(['auth', 'active', 'no-auth-cache'])->prefix('repair')->group(
         ->name('repair.repairs.confirm-cost');
 
     Route::middleware('can:manage-repairs')->group(function (): void {
+        Route::get('/customers', [Repair::class, 'customers'])->name('repair.customers.index');
+        Route::get('/devices', [Repair::class, 'devices'])->name('repair.devices.index');
+        Route::get('/appointments', [Repair::class, 'appointments'])->name('repair.appointments.index');
+        Route::get('/records', [Repair::class, 'records'])->name('repair.records.index');
         Route::get('/reports', [Repair::class, 'reports']);
         Route::post('/customers', [Repair::class, 'walkin']);
         Route::patch('/customers/{customer}', [Repair::class, 'updateCustomer']);
