@@ -1,4 +1,6 @@
 #!/bin/sh
+
+[ -f /var/www/html/.env ] || cp /var/www/html/.env.example /var/www/html/.env
 set -e
 
 PORT="${PORT:-10000}"
