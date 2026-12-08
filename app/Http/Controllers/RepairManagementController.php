@@ -26,44 +26,146 @@ class RepairManagementController extends Controller
         $customer = Auth::user()->customer;
         abort_unless($canManageRepairs || $customer, 403);
 
-        $customerOptions = Customer::with('user')->whereHas('user', fn ($q) => $q->where('role', 'customer'))->orderBy('last_name')->get();
-        $customers = Customer::with('user')->whereHas('user', fn ($q) => $q->where('role', 'customer'))->when($canManageRepairs && $request->filled('search'), fn ($q) => $q->where(fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')->orWhere('contact_number', 'like', '%'.$request->search.'%')->orWhereHas('user', fn ($q) => $q->where('email', 'like', '%'.$request->search.'%'))))->when($canManageRepairs, fn ($q) => $q->orderBy('last_name'), fn ($q) => $q->where('customer_id', $customer->customer_id))->paginate(10, ['*'], 'customers_page')->withQueryString();
-        $deviceQuery = Device::with('customer')->when(! $canManageRepairs, fn ($q) => $q->where('customer_id', $customer->customer_id));
+        if ($canManageRepairs) {
+            $stats = [
+                'customers' => Customer::whereHas('user', fn ($q) => $q->where('role', 'customer'))->count(),
+                'pending' => Appointment::where('status', 'Pending')->whereDoesntHave('repairRecord', fn ($q) => $q->where('repair_status', 'Completed'))->count(),
+                'today' => Appointment::whereDate('confirmed_date', today())->count(),
+                'repairs' => RepairRecord::where('repair_status', '!=', 'Completed')->count(),
+                'completed_repairs' => RepairRecord::where('repair_status', 'Completed')->count(),
+                'repair_breakdown' => RepairRecord::selectRaw('repair_status, count(*) as total')->groupBy('repair_status')->pluck('total', 'repair_status'),
+            ];
+
+            return view('repair.dashboard', compact('canManageRepairs', 'admin', 'customer', 'stats'));
+        }
+
+        $deviceQuery = Device::with('customer')->where('customer_id', $customer->customer_id);
         $devices = (clone $deviceQuery)->get();
         $registeredDevices = (clone $deviceQuery)->latest('device_id')->paginate(10, ['*'], 'devices_page')->withQueryString();
-        $appointments = Appointment::with(['customer.user', 'device', 'repairRecord'])->when(! $canManageRepairs, fn ($q) => $q->where('customer_id', $customer->customer_id))->when($canManageRepairs, fn ($q) => $q->where('status', '!=', 'Completed')->whereDoesntHave('repairRecord', fn ($q) => $q->where('repair_status', 'Completed')))->when($canManageRepairs && $request->filled('status'), fn ($q) => $q->where('status', $request->status))->when($canManageRepairs && $request->filled('from'), fn ($q) => $q->whereDate('preferred_date', '>=', $request->from))->when($canManageRepairs && $request->filled('to'), fn ($q) => $q->whereDate('preferred_date', '<=', $request->to))->when($canManageRepairs && $request->filled('search'), fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))->latest()->paginate(10, ['*'], 'appointments_page')->withQueryString();
+        $appointments = Appointment::with(['customer.user', 'device', 'repairRecord'])
+            ->where('customer_id', $customer->customer_id)
+            ->latest()
+            ->paginate(10, ['*'], 'appointments_page')
+            ->withQueryString();
         $repairs = RepairRecord::with([
             'device.customer.user',
             'appointment',
             'activeAssignments.technician',
             'repairActivityLogs.user',
             'costConfirmedBy',
-        ])->when(! $canManageRepairs, fn ($q) => $q->whereHas('device', fn ($q) => $q->where('customer_id', $customer->customer_id)))->when($canManageRepairs && $request->filled('repair_status'), fn ($q) => $q->where('repair_status', $request->repair_status))->when($canManageRepairs && $request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->from))->when($canManageRepairs && $request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->to))->when($canManageRepairs && $request->filled('search'), fn ($q) => $q->whereHas('device.customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))->latest()->paginate(10, ['*'], 'repairs_page')->withQueryString();
-        $repairQueue = $canManageRepairs ? Appointment::with(['customer', 'device', 'repairRecord'])->whereIn('status', ['Pending', 'Confirmed', 'Rescheduled', 'Completed'])->when($request->filled('search'), fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))->when($request->filled('from'), fn ($q) => $q->whereDate('preferred_date', '>=', $request->from))->when($request->filled('to'), fn ($q) => $q->whereDate('preferred_date', '<=', $request->to))->latest()->get() : collect();
-        $completedQueue = $repairQueue->filter(fn ($appointment) => (($appointment->repairRecord?->repair_status ?? ($appointment->status === 'Completed' ? 'Completed' : 'Pending')) === 'Completed'))->values();
-        $repairQueue = $repairQueue->reject(fn ($appointment) => (($appointment->repairRecord?->repair_status ?? ($appointment->status === 'Completed' ? 'Completed' : 'Pending')) === 'Completed'))->values();
+        ])
+            ->whereHas('device', fn ($q) => $q->where('customer_id', $customer->customer_id))
+            ->latest()
+            ->paginate(10, ['*'], 'repairs_page')
+            ->withQueryString();
+
+        $stats = [
+            'devices' => $customer->devices()->count(),
+            'pending' => $customer->appointments()->where('status', 'Pending')->whereDoesntHave('repairRecord', fn ($q) => $q->where('repair_status', 'Completed'))->count(),
+            'repairs' => RepairRecord::whereHas('device', fn ($q) => $q->where('customer_id', $customer->customer_id))->where('repair_status', '!=', 'Completed')->count(),
+        ];
+
+        return view('repair.dashboard', compact('canManageRepairs', 'admin', 'customer', 'devices', 'registeredDevices', 'appointments', 'repairs', 'stats'));
+    }
+
+    public function customers(Request $request)
+    {
+        Gate::authorize('manage-repairs');
+
+        $customers = Customer::with('user')
+            ->whereHas('user', fn ($q) => $q->where('role', 'customer'))
+            ->when($request->filled('search'), fn ($q) => $q->where(fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')->orWhere('contact_number', 'like', '%'.$request->search.'%')->orWhereHas('user', fn ($q) => $q->where('email', 'like', '%'.$request->search.'%'))))
+            ->orderBy('last_name')
+            ->paginate(10, ['*'], 'customers_page')
+            ->withQueryString();
+
+        return view('repair.customers', compact('customers'));
+    }
+
+    public function devices()
+    {
+        Gate::authorize('manage-repairs');
+
+        $customerOptions = Customer::with('user')
+            ->whereHas('user', fn ($q) => $q->where('role', 'customer'))
+            ->orderBy('last_name')
+            ->get();
+        $registeredDevices = Device::with('customer')
+            ->latest('device_id')
+            ->paginate(10, ['*'], 'devices_page')
+            ->withQueryString();
+
+        return view('repair.devices', compact('customerOptions', 'registeredDevices'));
+    }
+
+    public function appointments(Request $request)
+    {
+        Gate::authorize('manage-repairs');
+
+        $customerOptions = Customer::with('user')
+            ->whereHas('user', fn ($q) => $q->where('role', 'customer'))
+            ->orderBy('last_name')
+            ->get();
+        $devices = Device::with('customer')->get();
+        $appointments = Appointment::with(['customer.user', 'device', 'repairRecord'])
+            ->where('status', '!=', 'Completed')
+            ->whereDoesntHave('repairRecord', fn ($q) => $q->where('repair_status', 'Completed'))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('preferred_date', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('preferred_date', '<=', $request->to))
+            ->when($request->filled('search'), fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))
+            ->latest()
+            ->paginate(10, ['*'], 'appointments_page')
+            ->withQueryString();
+
+        $repairQueue = Appointment::with(['customer', 'device', 'repairRecord'])
+            ->whereIn('status', ['Pending', 'Confirmed', 'Rescheduled'])
+            ->when($request->filled('search'), fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('preferred_date', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('preferred_date', '<=', $request->to))
+            ->latest()
+            ->get()
+            ->reject(fn ($appointment) => (($appointment->repairRecord?->repair_status ?? 'Pending') === 'Completed'))
+            ->values();
+
+        return view('repair.appointments', compact('customerOptions', 'devices', 'appointments', 'repairQueue'));
+    }
+
+    public function records(Request $request)
+    {
+        Gate::authorize('manage-repairs');
+
+        $admin = Gate::allows('manage-accounts');
+        $repairs = RepairRecord::with([
+            'device.customer.user',
+            'appointment',
+            'activeAssignments.technician',
+            'repairActivityLogs.user',
+            'costConfirmedBy',
+        ])
+            ->when($request->filled('repair_status'), fn ($q) => $q->where('repair_status', $request->repair_status))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->to))
+            ->when($request->filled('search'), fn ($q) => $q->whereHas('device.customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))
+            ->latest()
+            ->paginate(10, ['*'], 'repairs_page')
+            ->withQueryString();
+
+        $completedQueue = Appointment::with(['customer', 'device', 'repairRecord'])
+            ->whereIn('status', ['Pending', 'Confirmed', 'Rescheduled', 'Completed'])
+            ->when($request->filled('search'), fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('first_name', 'like', '%'.$request->search.'%')->orWhere('last_name', 'like', '%'.$request->search.'%')))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('preferred_date', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('preferred_date', '<=', $request->to))
+            ->latest()
+            ->get()
+            ->filter(fn ($appointment) => (($appointment->repairRecord?->repair_status ?? ($appointment->status === 'Completed' ? 'Completed' : 'Pending')) === 'Completed'))
+            ->values();
+
         $technicians = $admin
             ? User::technicians()->withCount('activeRepairAssignments')->orderBy('name')->get()
             : collect();
 
-        $stats = $canManageRepairs ? [
-            'customers' => Customer::whereHas('user', fn ($q) => $q->where('role', 'customer'))->count(),
-            'pending' => Appointment::where('status', 'Pending')->whereDoesntHave('repairRecord', fn ($q) => $q->where('repair_status', 'Completed'))->count(),
-            'today' => Appointment::whereDate('confirmed_date', today())->count(),
-            'repairs' => RepairRecord::where('repair_status', '!=', 'Completed')->count(),
-            'completed_repairs' => RepairRecord::where('repair_status', 'Completed')->count(),
-            'repair_breakdown' => RepairRecord::selectRaw('repair_status, count(*) as total')->groupBy('repair_status')->pluck('total', 'repair_status'),
-        ] : [];
-
-        if (! $canManageRepairs) {
-            $stats = [
-                'devices' => $customer->devices()->count(),
-                'pending' => $customer->appointments()->where('status', 'Pending')->whereDoesntHave('repairRecord', fn ($q) => $q->where('repair_status', 'Completed'))->count(),
-                'repairs' => RepairRecord::whereHas('device', fn ($q) => $q->where('customer_id', $customer->customer_id))->where('repair_status', '!=', 'Completed')->count(),
-            ];
-        }
-
-        return view('repair.dashboard', compact('canManageRepairs', 'admin', 'customer', 'customerOptions', 'customers', 'devices', 'registeredDevices', 'appointments', 'repairs', 'repairQueue', 'completedQueue', 'technicians', 'stats'));
+        return view('repair.records', compact('repairs', 'completedQueue', 'technicians'));
     }
 
     public function register(StoreCustomerRequest $r)

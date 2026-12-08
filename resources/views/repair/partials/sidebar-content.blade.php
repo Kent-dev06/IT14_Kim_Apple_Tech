@@ -11,12 +11,26 @@
                 'kicker' => 'OVERVIEW',
                 'items' => [
                     ['label' => 'Dashboard', 'href' => url('/repair'), 'icon' => 'bi-grid-1x2', 'active' => request()->is('repair')],
+                ],
+            ],
+            [
+                'kicker' => 'OPERATIONS',
+                'items' => [
+                    ['label' => 'Customers', 'href' => route('repair.customers.index'), 'icon' => 'bi-person-lines-fill', 'active' => request()->routeIs('repair.customers.*')],
+                    ['label' => 'Devices', 'href' => route('repair.devices.index'), 'icon' => 'bi-phone', 'active' => request()->routeIs('repair.devices.*')],
+                    ['label' => 'Appointments', 'href' => route('repair.appointments.index'), 'icon' => 'bi-calendar-event', 'active' => request()->routeIs('repair.appointments.*')],
+                    ['label' => 'Repair Records', 'href' => route('repair.records.index'), 'icon' => 'bi-clipboard-check', 'active' => request()->routeIs('repair.records.*')],
+                ],
+            ],
+            [
+                'kicker' => 'REPORTS',
+                'items' => [
                     ['label' => 'Service Reports', 'href' => url('/repair/reports'), 'icon' => 'bi-file-earmark-bar-graph', 'active' => request()->is('repair/reports')],
                     ['label' => 'Analytics', 'href' => route('repair.admin.reports'), 'icon' => 'bi-graph-up-arrow', 'active' => request()->routeIs('repair.admin.reports')],
                 ],
             ],
             [
-                'kicker' => 'GOVERNANCE',
+                'kicker' => 'USER MANAGEMENT',
                 'items' => [
                     ['label' => 'Admin Controls', 'href' => route('repair.admin'), 'icon' => 'bi-people', 'active' => request()->routeIs('repair.admin')],
                 ],
@@ -24,9 +38,23 @@
         ],
         'clerk' => [
             [
-                'kicker' => 'WORKSPACE',
+                'kicker' => 'OVERVIEW',
                 'items' => [
                     ['label' => 'Dashboard', 'href' => url('/repair'), 'icon' => 'bi-grid-1x2', 'active' => request()->is('repair')],
+                ],
+            ],
+            [
+                'kicker' => 'OPERATIONS',
+                'items' => [
+                    ['label' => 'Customers', 'href' => route('repair.customers.index'), 'icon' => 'bi-person-lines-fill', 'active' => request()->routeIs('repair.customers.*')],
+                    ['label' => 'Devices', 'href' => route('repair.devices.index'), 'icon' => 'bi-phone', 'active' => request()->routeIs('repair.devices.*')],
+                    ['label' => 'Appointments', 'href' => route('repair.appointments.index'), 'icon' => 'bi-calendar-event', 'active' => request()->routeIs('repair.appointments.*')],
+                    ['label' => 'Repair Records', 'href' => route('repair.records.index'), 'icon' => 'bi-clipboard-check', 'active' => request()->routeIs('repair.records.*')],
+                ],
+            ],
+            [
+                'kicker' => 'REPORTS',
+                'items' => [
                     ['label' => 'Service Reports', 'href' => url('/repair/reports'), 'icon' => 'bi-file-earmark-bar-graph', 'active' => request()->is('repair/reports')],
                 ],
             ],
