@@ -26,7 +26,7 @@ WORKDIR /var/www/html
 COPY . .
 
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
- && composer install --no-dev --optimize-autoloader --no-interaction \
+ && composer install --optimize-autoloader --no-interaction \
  && chown -R www-data:www-data storage bootstrap/cache
 
 COPY --from=assets /app/public/build public/build
