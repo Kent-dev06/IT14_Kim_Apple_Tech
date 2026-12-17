@@ -110,10 +110,10 @@
         new Chart(document.getElementById('appointmentStatusChart'), {
             type: 'bar',
             data: {
-                labels: @json($statusCounts - > keys()),
+                labels: @json($statusCounts->keys()),
                 datasets: [{
                     label: 'Appointments',
-                    data: @json($statusCounts - > values()),
+                    data: @json($statusCounts->values()),
                     backgroundColor: ['#f59e0b', '#0d6efd', '#6f42c1', '#198754', '#dc3545', '#6c757d'],
                     borderRadius: 6,
                 }],
