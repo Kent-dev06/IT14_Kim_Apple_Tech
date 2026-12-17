@@ -2,13 +2,14 @@
 
 namespace App\Providers;
 
-use App\Models\User;
 use App\Models\Appointment;
 use App\Models\RepairRecord;
+use App\Models\User;
 use App\Observers\AppointmentObserver;
 use App\Observers\RepairRecordObserver;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         Appointment::observe(AppointmentObserver::class);
         RepairRecord::observe(RepairRecordObserver::class);
 
