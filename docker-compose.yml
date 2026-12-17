@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        INSTALL_DEV: "true"
     container_name: kim_apple_tech_app
     ports:
       - "${APP_PORT:-8000}:10000"
