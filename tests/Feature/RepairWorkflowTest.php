@@ -326,7 +326,7 @@ class RepairWorkflowTest extends TestCase
             'preferred_start_time' => '13:00',
             'preferred_end_time' => '14:00',
             'concern' => 'Another request',
-        ])->assertSessionHasErrors(['device_id' => 'You can have up to 2 active pending appointments at a time.']);
+        ])->assertSessionHasErrors(['device_id' => 'You can have up to 3 active pending appointments at a time.']);
         $this->assertDatabaseCount('appointments', config('shop.max_active_pending_appointments'));
     }
 }
