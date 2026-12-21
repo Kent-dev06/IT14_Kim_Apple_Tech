@@ -26,7 +26,7 @@
             <div><span class="clerk-welcome-kicker">CLERK WORKSPACE</span><h1 id="clerkWelcomeTitle">Welcome back, {{ Auth::user()->name }}</h1><p>Give every customer a smooth repair experience. Find a returning customer or start a new visit.</p></div>
         </section>
     @else
-        <h1 class="h3">{{ $canManageRepairs ? 'Admin dashboard' : 'My device repairs' }}</h1>
+        <h1 class="h3">{{ $canManageRepairs ? 'Admin dashboard' : 'My repairs' }}</h1>
     @endif
 
     @if(!$canManageRepairs)
