@@ -85,7 +85,7 @@ class RepairNotificationsTest extends TestCase
         $this->assertSame(0, $inactiveClerk->notifications()->count());
         $this->assertSame(0, $customer->notifications()->count());
         $this->assertSame('Pending', $clerk->notifications()->first()->data['status']);
-        Event::assertDispatched(RepairNotificationCreated::class, fn ($event) => $event->userId === (string) $clerk->getKey());
+        Event::assertDispatched(RepairNotificationCreated::class, fn($event) => $event->userId === (string) $clerk->getKey());
     }
 
     public function test_customer_cancelling_a_pending_appointment_notifies_staff_only(): void
@@ -95,7 +95,7 @@ class RepairNotificationsTest extends TestCase
         $otherCustomer = $this->user('customer', 'other-customer@example.test');
         $appointment = $this->appointment($profile, $device);
 
-        $this->actingAs($customer)->delete('/repair/appointments/'.$appointment->getKey())
+        $this->actingAs($customer)->delete('/repair/appointments/' . $appointment->getKey())
             ->assertSessionHasNoErrors();
 
         $this->assertSame(1, $clerk->notifications()->count());
@@ -117,7 +117,7 @@ class RepairNotificationsTest extends TestCase
             'data' => ['message' => 'Private to another customer.'],
         ]);
 
-        $this->actingAs($clerk)->patch('/repair/appointments/'.$appointment->getKey(), [
+        $this->actingAs($clerk)->patch('/repair/appointments/' . $appointment->getKey(), [
             'status' => 'Confirmed',
             'confirmed_date' => now()->addDay()->toDateString(),
             'confirmed_start_time' => '11:00',
@@ -131,8 +131,8 @@ class RepairNotificationsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('unread_count', 1)
             ->assertJsonPath('items.0.status', 'Confirmed');
-        $this->postJson('/repair/notifications/'.$notification->getKey().'/read')->assertOk()->assertJsonPath('unread_count', 0);
-        $this->postJson('/repair/notifications/'.$otherNotification->getKey().'/read')->assertNotFound();
+        $this->postJson('/repair/notifications/' . $notification->getKey() . '/read')->assertOk()->assertJsonPath('unread_count', 0);
+        $this->postJson('/repair/notifications/' . $otherNotification->getKey() . '/read')->assertNotFound();
     }
 
     public function test_repair_status_change_notifies_its_customer_and_broadcast_failure_does_not_break_action(): void
@@ -161,7 +161,7 @@ class RepairNotificationsTest extends TestCase
             ],
         ]);
 
-        $this->actingAs($clerk)->patch('/repair/repairs/'.$repair->getKey(), [
+        $this->actingAs($clerk)->patch('/repair/repairs/' . $repair->getKey(), [
             'diagnosis' => 'Screen damaged',
             'parts_used' => 'Display assembly',
             'technician_notes' => 'Replacement underway',
@@ -191,12 +191,12 @@ class RepairNotificationsTest extends TestCase
 
         $this->actingAs($first)->postJson('/broadcasting/auth', [
             'socket_id' => '123.456',
-            'channel_name' => 'private-App.Models.User.'.$first->getKey(),
+            'channel_name' => 'private-App.Models.User.' . $first->getKey(),
         ])->assertOk();
 
         $this->actingAs($first)->postJson('/broadcasting/auth', [
             'socket_id' => '123.456',
-            'channel_name' => 'private-App.Models.User.'.$second->getKey(),
+            'channel_name' => 'private-App.Models.User.' . $second->getKey(),
         ])->assertForbidden();
     }
 }
